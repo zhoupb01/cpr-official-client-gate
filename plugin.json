@@ -3,7 +3,7 @@
   "name": "official-client-gate",
   "displayName": "官方客户端门禁",
   "publisher": "zhoupb",
-  "version": "0.3.1",
+  "version": "0.3.2",
   "description": "拦截非官方 Codex 客户端与自动审批（Guardian / codex-auto-review）请求，校验官方身份、版本号与引擎信号，默认拒绝 Chat Completions",
   "license": "MIT",
   "author": "zhoupb",

@@ -5,10 +5,11 @@ use cpr_official_client_gate::{
     },
     envelope::RequestEnvelope,
     manifest, plugin,
-    response::build_rejection_response,
+    response::{build_rejection_response, rejection_documents},
     rules::{GateReason, evaluate_request},
     telemetry::{GateAction, TelemetryStore},
 };
+use gateway_plugin_sdk::call::middleware::{MiddlewareBodyFraming, MiddlewareTransport};
 use serde_json::{Value, json};
 
 fn envelope(
@@ -396,6 +397,8 @@ fn settings_validation_rejects_invalid_rules_and_bounds() {
 fn rejection_response_and_telemetry_work() {
     let resp = build_rejection_response(
         "openai",
+        MiddlewareTransport::HttpJson,
+        "req_test",
         "official_client_required",
         "Only official Codex clients are allowed.",
     );
@@ -426,6 +429,48 @@ fn rejection_response_and_telemetry_work() {
     store.reset();
     assert_eq!(store.snapshot().rejected_total, 0);
     assert!(store.snapshot().recent_blocked.is_empty());
+}
+
+#[test]
+fn http_rejection_is_one_raw_openai_error() {
+    for transport in [
+        MiddlewareTransport::HttpJson,
+        MiddlewareTransport::HttpSse,
+        MiddlewareTransport::Internal,
+    ] {
+        let (framing, documents) =
+            rejection_documents(transport, "req_test", "auto_review_disabled", "blocked");
+        assert_eq!(framing, MiddlewareBodyFraming::RawBytes);
+        assert_eq!(
+            documents,
+            [json!({"error": {
+                "message": "blocked",
+                "type": "invalid_request_error",
+                "code": "auto_review_disabled",
+            }})]
+        );
+    }
+}
+
+#[test]
+fn websocket_rejection_creates_then_fails_the_same_response() {
+    let (framing, documents) = rejection_documents(
+        MiddlewareTransport::WebSocket,
+        "req_test",
+        "auto_review_disabled",
+        "blocked",
+    );
+    assert_eq!(framing, MiddlewareBodyFraming::JsonDocument);
+    let [created, failed] = documents.as_slice() else {
+        panic!("expected two events, got {documents:?}");
+    };
+    assert_eq!(created["type"], "response.created");
+    assert_eq!(failed["type"], "response.failed");
+    assert_eq!(created["response"]["id"], "resp_req_test");
+    assert_eq!(failed["response"]["id"], created["response"]["id"]);
+    assert_eq!(failed["response"]["status"], "failed");
+    assert_eq!(failed["response"]["error"]["code"], "auto_review_disabled");
+    assert_eq!(failed["response"]["error"]["message"], "blocked");
 }
 
 #[test]

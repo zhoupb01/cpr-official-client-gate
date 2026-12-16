@@ -100,6 +100,8 @@ impl GateState {
                 };
                 return Ok(build_rejection_response(
                     &call.request.head.protocol,
+                    call.request.head.transport,
+                    &call.request.head.request_id,
                     code,
                     message,
                 ));
