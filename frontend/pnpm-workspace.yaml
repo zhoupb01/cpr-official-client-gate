@@ -1,0 +1,4 @@
+autoInstallPeers: false
+
+allowBuilds:
+  '@codex-proxy/ui@git+https://github.com/zyycn/codex-proxy-ui.git': true

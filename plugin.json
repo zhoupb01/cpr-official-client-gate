@@ -1,0 +1,250 @@
+{
+  "manifestVersion": 2,
+  "name": "official-client-gate",
+  "displayName": "官方客户端门禁",
+  "publisher": "zhoupb",
+  "version": "0.1.0",
+  "description": "拦截非官方客户端请求，按协议校验 Codex、Claude Code 与 Gemini CLI 身份、版本及引擎信号",
+  "license": "MIT",
+  "author": "zhoupb",
+  "engines": {
+    "codex-proxy-rs": ">=3.65.0, <4.0.0"
+  },
+  "main": "bin/plugin",
+  "runtime": "trustedProcess",
+  "contributes": {
+    "middleware": {
+      "version": 6,
+      "stages": [
+        "request"
+      ],
+      "inputFormats": [
+        "openai",
+        "chat_completions",
+        "anthropic",
+        "genai"
+      ],
+      "outputFormats": [
+        "openai",
+        "chat_completions",
+        "anthropic",
+        "genai"
+      ]
+    },
+    "management": {
+      "version": 2
+    }
+  },
+  "configurationSchema": {
+    "type": "object",
+    "properties": {},
+    "additionalProperties": false
+  },
+  "resources": {
+    "web/index.html": "text/html",
+    "web/app.js": "text/javascript",
+    "web/app.css": "text/css"
+  },
+  "state": [
+    {
+      "namespace": "gate_settings",
+      "schemaVersion": 1,
+      "schema": {
+        "type": "object",
+        "required": [
+          "enforcementMode",
+          "rejectionMessage",
+          "openai",
+          "anthropic",
+          "genai",
+          "allowlist",
+          "denylist"
+        ],
+        "properties": {
+          "enforcementMode": {
+            "type": "string",
+            "enum": [
+              "enforce",
+              "audit"
+            ]
+          },
+          "rejectionMessage": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 512
+          },
+          "openai": {
+            "type": "object",
+            "required": [
+              "enabled",
+              "rejectChatCompletions",
+              "requireVersion",
+              "minVersion",
+              "maxVersion",
+              "signals"
+            ],
+            "properties": {
+              "enabled": {
+                "type": "boolean"
+              },
+              "rejectChatCompletions": {
+                "type": "boolean"
+              },
+              "requireVersion": {
+                "type": "boolean"
+              },
+              "minVersion": {
+                "type": "string",
+                "maxLength": 64
+              },
+              "maxVersion": {
+                "type": "string",
+                "maxLength": 64
+              },
+              "signals": {
+                "type": "array",
+                "maxItems": 32,
+                "items": {
+                  "type": "object",
+                  "required": [
+                    "kind",
+                    "patterns",
+                    "required"
+                  ],
+                  "properties": {
+                    "kind": {
+                      "type": "string",
+                      "enum": [
+                        "header_prefix",
+                        "header_present",
+                        "json_path"
+                      ]
+                    },
+                    "patterns": {
+                      "type": "array",
+                      "minItems": 1,
+                      "maxItems": 16,
+                      "items": {
+                        "type": "string",
+                        "minLength": 1,
+                        "maxLength": 128
+                      }
+                    },
+                    "required": {
+                      "type": "boolean"
+                    }
+                  },
+                  "additionalProperties": false
+                }
+              }
+            },
+            "additionalProperties": false
+          },
+          "anthropic": {
+            "type": "object",
+            "required": [
+              "enabled",
+              "strictHeadersAndBody",
+              "minVersion",
+              "maxVersion"
+            ],
+            "properties": {
+              "enabled": {
+                "type": "boolean"
+              },
+              "strictHeadersAndBody": {
+                "type": "boolean"
+              },
+              "minVersion": {
+                "type": "string",
+                "maxLength": 64
+              },
+              "maxVersion": {
+                "type": "string",
+                "maxLength": 64
+              }
+            },
+            "additionalProperties": false
+          },
+          "genai": {
+            "type": "object",
+            "required": [
+              "enabled"
+            ],
+            "properties": {
+              "enabled": {
+                "type": "boolean"
+              }
+            },
+            "additionalProperties": false
+          },
+          "allowlist": {
+            "type": "array",
+            "maxItems": 64,
+            "items": {
+              "type": "object",
+              "required": [
+                "originator",
+                "userAgentTerms",
+                "bypassSignalGate"
+              ],
+              "properties": {
+                "originator": {
+                  "type": "string",
+                  "minLength": 1,
+                  "maxLength": 128
+                },
+                "userAgentTerms": {
+                  "type": "array",
+                  "minItems": 1,
+                  "maxItems": 16,
+                  "items": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 128
+                  }
+                },
+                "bypassSignalGate": {
+                  "type": "boolean"
+                }
+              },
+              "additionalProperties": false
+            }
+          },
+          "denylist": {
+            "type": "array",
+            "maxItems": 64,
+            "items": {
+              "type": "object",
+              "required": [
+                "originator",
+                "userAgentTerms"
+              ],
+              "properties": {
+                "originator": {
+                  "type": "string",
+                  "maxLength": 128
+                },
+                "userAgentTerms": {
+                  "type": "array",
+                  "maxItems": 16,
+                  "items": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 128
+                  }
+                }
+              },
+              "additionalProperties": false
+            }
+          }
+        },
+        "additionalProperties": false
+      },
+      "maximumRecords": 1,
+      "maximumBytes": 65536,
+      "maximumValueBytes": 65536,
+      "migratesFrom": []
+    }
+  ]
+}

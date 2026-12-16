@@ -1,0 +1,12 @@
+#!/usr/bin/env bash
+# 在固定 Rust 1.99.1 容器里运行命令，仓库挂在 /work，本机不需要 rustup
+set -euo pipefail
+root="$(cd "$(dirname "$0")/.." && pwd)"
+image=cpr-rust:1.99.1
+docker image inspect "$image" >/dev/null 2>&1 \
+  || docker build -t "$image" -f "$root/scripts/rust.Dockerfile" "$root/scripts" >&2
+exec docker run --rm \
+  -v "$root:/work" \
+  -v cpr-cargo-registry:/usr/local/cargo/registry \
+  -v cpr-cargo-git:/usr/local/cargo/git \
+  -w /work/backend "$image" "$@"

@@ -1,0 +1,31 @@
+#!/usr/bin/env bash
+# 构建页面和插件二进制，打成宿主可安装的 tar.gz
+set -euo pipefail
+cd "$(dirname "$0")/.."
+target="${1:-x86_64-unknown-linux-gnu}"
+case "$target" in
+  x86_64-unknown-linux-gnu|aarch64-unknown-linux-gnu|aarch64-apple-darwin) ;;
+  *) echo "只支持 x86_64-unknown-linux-gnu、aarch64-unknown-linux-gnu 或 aarch64-apple-darwin" >&2; exit 1 ;;
+esac
+
+(cd frontend && corepack pnpm install --frozen-lockfile && corepack pnpm build)
+
+if [ "${CPR_LOCAL_TOOLCHAIN:-0}" = "1" ]; then
+  cargo build --manifest-path backend/Cargo.toml --release --locked --target "$target"
+  cpr-plugin package \
+    --manifest plugin.json \
+    --binary "backend/target/$target/release/cpr-official-client-gate" \
+    --target "$target" \
+    --resource-map web=frontend/dist \
+    --output-dir dist
+else
+  [ -x .tools/bin/cpr-plugin ] || scripts/container cargo install --locked \
+    --git https://github.com/zyycn/codex-proxy-rs.git --tag v3.65.0 codex-proxy-plugin-cli --root /work/.tools
+  scripts/cargo build --release --locked --target "$target"
+  scripts/container /work/.tools/bin/cpr-plugin package \
+    --manifest /work/plugin.json \
+    --binary "/work/backend/target/$target/release/cpr-official-client-gate" \
+    --target "$target" \
+    --resource-map web=frontend/dist \
+    --output-dir /work/dist
+fi
