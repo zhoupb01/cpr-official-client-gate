@@ -2,7 +2,7 @@ use std::collections::BTreeSet;
 
 use serde::{Deserialize, Serialize};
 
-pub const DEFAULT_REJECTION_MESSAGE: &str = "Only official clients are allowed.";
+pub const DEFAULT_REJECTION_MESSAGE: &str = "Only official Codex clients are allowed.";
 pub const MAX_SIGNALS: usize = 32;
 pub const MAX_RULES: usize = 64;
 pub const MAX_PATTERNS_PER_RULE: usize = 16;
@@ -31,30 +31,6 @@ pub struct SignalRule {
     pub kind: SignalKind,
     pub patterns: Vec<String>,
     pub required: bool,
-}
-
-#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
-#[serde(rename_all = "camelCase", deny_unknown_fields)]
-pub struct OpenAiPolicy {
-    pub enabled: bool,
-    pub reject_chat_completions: bool,
-    pub require_version: bool,
-    pub min_version: String,
-    pub max_version: String,
-    pub signals: Vec<SignalRule>,
-}
-
-impl Default for OpenAiPolicy {
-    fn default() -> Self {
-        Self {
-            enabled: true,
-            reject_chat_completions: true,
-            require_version: true,
-            min_version: String::new(),
-            max_version: String::new(),
-            signals: default_codex_signals(),
-        }
-    }
 }
 
 #[must_use]
@@ -88,38 +64,6 @@ pub fn default_codex_signals() -> Vec<SignalRule> {
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase", deny_unknown_fields)]
-pub struct AnthropicPolicy {
-    pub enabled: bool,
-    pub strict_headers_and_body: bool,
-    pub min_version: String,
-    pub max_version: String,
-}
-
-impl Default for AnthropicPolicy {
-    fn default() -> Self {
-        Self {
-            enabled: true,
-            strict_headers_and_body: true,
-            min_version: String::new(),
-            max_version: String::new(),
-        }
-    }
-}
-
-#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
-#[serde(rename_all = "camelCase", deny_unknown_fields)]
-pub struct GenAiPolicy {
-    pub enabled: bool,
-}
-
-impl Default for GenAiPolicy {
-    fn default() -> Self {
-        Self { enabled: true }
-    }
-}
-
-#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
-#[serde(rename_all = "camelCase", deny_unknown_fields)]
 pub struct AllowRule {
     pub originator: String,
     pub user_agent_terms: Vec<String>,
@@ -138,9 +82,11 @@ pub struct DenyRule {
 pub struct GateSettings {
     pub enforcement_mode: EnforcementMode,
     pub rejection_message: String,
-    pub openai: OpenAiPolicy,
-    pub anthropic: AnthropicPolicy,
-    pub genai: GenAiPolicy,
+    pub reject_chat_completions: bool,
+    pub require_version: bool,
+    pub min_version: String,
+    pub max_version: String,
+    pub signals: Vec<SignalRule>,
     pub allowlist: Vec<AllowRule>,
     pub denylist: Vec<DenyRule>,
 }
@@ -150,9 +96,11 @@ impl Default for GateSettings {
         Self {
             enforcement_mode: EnforcementMode::Enforce,
             rejection_message: DEFAULT_REJECTION_MESSAGE.to_owned(),
-            openai: OpenAiPolicy::default(),
-            anthropic: AnthropicPolicy::default(),
-            genai: GenAiPolicy::default(),
+            reject_chat_completions: true,
+            require_version: true,
+            min_version: String::new(),
+            max_version: String::new(),
+            signals: default_codex_signals(),
             allowlist: Vec::new(),
             denylist: Vec::new(),
         }
@@ -216,23 +164,15 @@ impl GateSettings {
             return Err(format!("拒绝提示文案不能超过 {MAX_MESSAGE_BYTES} 字节"));
         }
 
-        let (openai_min, openai_max) =
-            normalize_version_bounds("Codex", &self.openai.min_version, &self.openai.max_version)?;
-        self.openai.min_version = openai_min;
-        self.openai.max_version = openai_max;
+        let (min_version, max_version) =
+            normalize_version_bounds(&self.min_version, &self.max_version)?;
+        self.min_version = min_version;
+        self.max_version = max_version;
 
-        let (claude_min, claude_max) = normalize_version_bounds(
-            "Claude Code",
-            &self.anthropic.min_version,
-            &self.anthropic.max_version,
-        )?;
-        self.anthropic.min_version = claude_min;
-        self.anthropic.max_version = claude_max;
-
-        if self.openai.signals.len() > MAX_SIGNALS {
+        if self.signals.len() > MAX_SIGNALS {
             return Err(format!("引擎信号最多配置 {MAX_SIGNALS} 条"));
         }
-        for (index, signal) in self.openai.signals.iter_mut().enumerate() {
+        for (index, signal) in self.signals.iter_mut().enumerate() {
             signal.patterns = normalize_nonempty_list(
                 &signal.patterns,
                 &format!("引擎信号 #{}", index + 1),
@@ -289,22 +229,18 @@ impl GateSettings {
     }
 }
 
-fn normalize_version_bounds(
-    label: &str,
-    min_raw: &str,
-    max_raw: &str,
-) -> Result<(String, String), String> {
+fn normalize_version_bounds(min_raw: &str, max_raw: &str) -> Result<(String, String), String> {
     let min_trimmed = min_raw.trim();
     let max_trimmed = max_raw.trim();
     if min_trimmed.len() > MAX_VERSION_BYTES || max_trimmed.len() > MAX_VERSION_BYTES {
-        return Err(format!("{label} 版本号过长"));
+        return Err("Codex 版本号过长".to_owned());
     }
     let min_ver = if min_trimmed.is_empty() {
         None
     } else {
         Some(
             Semver::parse_strict(min_trimmed)
-                .ok_or_else(|| format!("{label} 最低版本格式需为 X.Y.Z：{min_trimmed}"))?,
+                .ok_or_else(|| format!("Codex 最低版本格式需为 X.Y.Z：{min_trimmed}"))?,
         )
     };
     let max_ver = if max_trimmed.is_empty() {
@@ -312,14 +248,14 @@ fn normalize_version_bounds(
     } else {
         Some(
             Semver::parse_strict(max_trimmed)
-                .ok_or_else(|| format!("{label} 最高版本格式需为 X.Y.Z：{max_trimmed}"))?,
+                .ok_or_else(|| format!("Codex 最高版本格式需为 X.Y.Z：{max_trimmed}"))?,
         )
     };
     if let (Some(min_v), Some(max_v)) = (min_ver, max_ver)
         && min_v > max_v
     {
         return Err(format!(
-            "{label} 最低版本（{}）不能大于最高版本（{}）",
+            "Codex 最低版本（{}）不能大于最高版本（{}）",
             min_v.format_triple(),
             max_v.format_triple()
         ));

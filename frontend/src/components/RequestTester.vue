@@ -21,8 +21,6 @@ const bodyText = ref('')
 const PROTOCOL_OPTIONS = [
   { label: 'OpenAI Responses (openai)', value: 'openai' },
   { label: 'Chat Completions (chat_completions)', value: 'chat_completions' },
-  { label: 'Anthropic Messages (anthropic)', value: 'anthropic' },
-  { label: 'Google GenAI (genai)', value: 'genai' },
 ]
 
 function parseHeaders(raw: string): Array<{ name: string, value: string }> {

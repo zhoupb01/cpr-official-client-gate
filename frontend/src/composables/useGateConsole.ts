@@ -8,45 +8,33 @@ const notification = createNotification({ locale: zhHans })
 
 const DEFAULT_SETTINGS: GateSettings = {
   enforcementMode: 'enforce',
-  rejectionMessage: 'Only official clients are allowed.',
-  openai: {
-    enabled: true,
-    rejectChatCompletions: true,
-    requireVersion: true,
-    minVersion: '',
-    maxVersion: '',
-    signals: [
-      {
-        kind: 'header_prefix',
-        patterns: ['x-codex-'],
-        required: true,
-      },
-      {
-        kind: 'header_present',
-        patterns: ['session-id', 'session_id'],
-        required: false,
-      },
-      {
-        kind: 'header_present',
-        patterns: ['thread-id', 'thread_id'],
-        required: false,
-      },
-      {
-        kind: 'json_path',
-        patterns: ['client_metadata.x-codex-window-id', 'client_metadata.x-codex-installation-id'],
-        required: false,
-      },
-    ],
-  },
-  anthropic: {
-    enabled: true,
-    strictHeadersAndBody: true,
-    minVersion: '',
-    maxVersion: '',
-  },
-  genai: {
-    enabled: true,
-  },
+  rejectionMessage: 'Only official Codex clients are allowed.',
+  rejectChatCompletions: true,
+  requireVersion: true,
+  minVersion: '',
+  maxVersion: '',
+  signals: [
+    {
+      kind: 'header_prefix',
+      patterns: ['x-codex-'],
+      required: true,
+    },
+    {
+      kind: 'header_present',
+      patterns: ['session-id', 'session_id'],
+      required: false,
+    },
+    {
+      kind: 'header_present',
+      patterns: ['thread-id', 'thread_id'],
+      required: false,
+    },
+    {
+      kind: 'json_path',
+      patterns: ['client_metadata.x-codex-window-id', 'client_metadata.x-codex-installation-id'],
+      required: false,
+    },
+  ],
   allowlist: [],
   denylist: [],
 }

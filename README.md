@@ -1,6 +1,6 @@
 # Official Client Gate（官方客户端门禁）
 
-[Codex Proxy RS](https://github.com/zyycn/codex-proxy-rs) 开源插件（MIT）。在网关请求中间件阶段拦截所有非官方客户端请求，未通过校验的请求直接返回按协议对齐的 HTTP `403`，不触碰上游账号、不消耗额度。
+[Codex Proxy RS](https://github.com/zyycn/codex-proxy-rs) 开源插件（MIT）。在网关 `request` 中间件阶段拦截所有非官方 Codex 客户端请求，未通过校验的请求直接返回 HTTP `403`，不触碰上游账号、不消耗额度。
 
 ## 校验能力
 
@@ -8,13 +8,8 @@
   - 严格前缀匹配官方客户端 `User-Agent` 家族（`codex_cli_rs/`、`codex-tui/`、`codex_vscode/`、`codex_vscode_copilot/`、`codex_app/`、`codex_chatgpt_desktop/`、`codex_atlas/`、`codex_exec/`、`codex_sdk_ts/`、`Codex `）、官方尾部括号标记与官方 `originator`
   - 可选要求可解析三段语义版本号，支持设置最低 / 最高版本范围
   - 可配置引擎信号门（已启用规则之间 AND、单条多匹配项之间 OR，支持请求头前缀、请求头存在性与 JSON 字段路径；默认要求 `x-codex-` 请求头前缀）；只读目录查询（如 `GET /v1/models`）自动跳过执行态信号，避免误伤官方客户端模型拉取
-- **OpenAI Chat Completions**
-  - 默认拒绝 `/v1/chat/completions`（官方 Codex CLI 不走该端点），也可在管理页切换为沿用 OpenAI 规则校验
-- **Anthropic Messages（Claude Code）**
-  - 校验 `claude-cli/x.y.z` 前缀与可选版本范围
-  - 严格模式下同时校验官方请求头（`anthropic-version`、`anthropic-beta`、`x-app`）、`metadata.user_id` 格式（兼容传统串与新版 JSON 串）以及系统提示词 / 计费归因块标记；自动放行已通过 UA 校验的 `/messages/count_tokens` 与 `max_tokens=1` 连通性探测
-- **Google GenAI**
-  - 校验 `GeminiCLI/`、`gemini-cli/` 与 `antigravity/` 官方客户端前缀
+- **Chat Completions**
+  - 默认直接拒绝 `/v1/chat/completions`（官方 Codex 客户端不走该端点），也可在管理页关闭改为走 Codex 规则校验
 - **非对称自定义规则**
   - **拦截黑名单（OR）**：优先级最高，命中 `originator` 或任一 `User-Agent` 关键词即拒绝
   - **放行白名单（AND）**：必须同时匹配精确 `originator` 与全部 `User-Agent` 特征词，可按条配置是否跳过引擎信号门
@@ -29,7 +24,7 @@
 
 1. 在 CPR 后台打开「插件管理」→ 点击安装 → 来源选 **GitHub**
 2. 填写仓库 `zhoupb01/cpr-official-client-gate`（标签留空即安装最新稳定版，或手动上传 Release 中的 `.tar.gz` 安装包）
-3. 确认安装并启用，打开左侧插件页「官方客户端门禁」按需调整策略（默认即开启全协议拦截）
+3. 确认安装并启用，打开左侧插件页「官方客户端门禁」按需调整策略
 
 如需按 Client Key 或账号分组限定生效范围，可在 CPR 插件详情的「高级设置」中直接配置 `request` 中间件绑定范围。
 

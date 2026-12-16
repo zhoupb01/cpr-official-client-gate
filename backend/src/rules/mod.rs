@@ -1,4 +1,3 @@
-pub mod claude;
 pub mod codex;
 pub mod signals;
 
@@ -9,8 +8,6 @@ use crate::{
     envelope::RequestEnvelope,
 };
 
-const GENAI_OFFICIAL_UA_PREFIXES: &[&str] = &["geminicli/", "gemini-cli/", "antigravity/"];
-
 #[derive(Debug, Clone, PartialEq, Eq, Serialize)]
 #[serde(rename_all = "snake_case")]
 pub enum GateReason {
@@ -18,8 +15,6 @@ pub enum GateReason {
     MatchedOfficialCodexUa,
     MatchedOfficialCodexTrailer,
     MatchedOfficialCodexOriginator,
-    MatchedOfficialClaudeCode,
-    MatchedOfficialGenAi,
     MatchedAllowlist,
     Denylisted,
     ChatCompletionsBlocked,
@@ -28,9 +23,6 @@ pub enum GateReason {
     VersionTooLow,
     VersionTooHigh,
     MissingEngineSignal,
-    MissingClaudeHeaders,
-    InvalidClaudeMetadata,
-    MissingClaudeSystemSignature,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize)]
@@ -77,16 +69,11 @@ pub fn evaluate_request(settings: &GateSettings, envelope: &RequestEnvelope) -> 
     match protocol.as_str() {
         "openai" => evaluate_openai(settings, envelope),
         "chat_completions" => evaluate_chat_completions(settings, envelope),
-        "anthropic" => evaluate_anthropic(settings, envelope),
-        "genai" => evaluate_genai(settings, envelope),
         _ => GateVerdict::allow(GateReason::ProtocolBypassed, None),
     }
 }
 
 fn evaluate_chat_completions(settings: &GateSettings, envelope: &RequestEnvelope) -> GateVerdict {
-    if !settings.openai.enabled {
-        return GateVerdict::allow(GateReason::ProtocolBypassed, None);
-    }
     if matches_denylist(envelope, &settings.denylist) {
         return GateVerdict::reject(
             GateReason::Denylisted,
@@ -95,7 +82,7 @@ fn evaluate_chat_completions(settings: &GateSettings, envelope: &RequestEnvelope
             settings.rejection_message.clone(),
         );
     }
-    if settings.openai.reject_chat_completions {
+    if settings.reject_chat_completions {
         return GateVerdict::reject(
             GateReason::ChatCompletionsBlocked,
             None,
@@ -107,9 +94,6 @@ fn evaluate_chat_completions(settings: &GateSettings, envelope: &RequestEnvelope
 }
 
 fn evaluate_openai(settings: &GateSettings, envelope: &RequestEnvelope) -> GateVerdict {
-    if !settings.openai.enabled {
-        return GateVerdict::allow(GateReason::ProtocolBypassed, None);
-    }
     if matches_denylist(envelope, &settings.denylist) {
         return GateVerdict::reject(
             GateReason::Denylisted,
@@ -148,9 +132,9 @@ fn evaluate_openai(settings: &GateSettings, envelope: &RequestEnvelope) -> GateV
 
     if is_official {
         let Some(version) = detected_version else {
-            if settings.openai.require_version
-                || !settings.openai.min_version.is_empty()
-                || !settings.openai.max_version.is_empty()
+            if settings.require_version
+                || !settings.min_version.is_empty()
+                || !settings.max_version.is_empty()
             {
                 return GateVerdict::reject(
                     GateReason::VersionUndetectable,
@@ -159,7 +143,7 @@ fn evaluate_openai(settings: &GateSettings, envelope: &RequestEnvelope) -> GateV
                     settings.rejection_message.clone(),
                 );
             }
-            return verify_openai_signals(
+            return verify_codex_signals(
                 settings,
                 envelope,
                 bypass_signals,
@@ -168,8 +152,8 @@ fn evaluate_openai(settings: &GateSettings, envelope: &RequestEnvelope) -> GateV
             );
         };
 
-        if !settings.openai.min_version.is_empty()
-            && let Some(min_bound) = Semver::parse_strict(&settings.openai.min_version)
+        if !settings.min_version.is_empty()
+            && let Some(min_bound) = Semver::parse_strict(&settings.min_version)
             && version < min_bound
         {
             let found = version.format_triple();
@@ -183,8 +167,8 @@ fn evaluate_openai(settings: &GateSettings, envelope: &RequestEnvelope) -> GateV
                 ),
             );
         }
-        if !settings.openai.max_version.is_empty()
-            && let Some(max_bound) = Semver::parse_strict(&settings.openai.max_version)
+        if !settings.max_version.is_empty()
+            && let Some(max_bound) = Semver::parse_strict(&settings.max_version)
             && version > max_bound
         {
             let found = version.format_triple();
@@ -200,7 +184,7 @@ fn evaluate_openai(settings: &GateSettings, envelope: &RequestEnvelope) -> GateV
         }
     }
 
-    verify_openai_signals(
+    verify_codex_signals(
         settings,
         envelope,
         bypass_signals,
@@ -209,7 +193,7 @@ fn evaluate_openai(settings: &GateSettings, envelope: &RequestEnvelope) -> GateV
     )
 }
 
-fn verify_openai_signals(
+fn verify_codex_signals(
     settings: &GateSettings,
     envelope: &RequestEnvelope,
     bypass_signals: bool,
@@ -220,7 +204,6 @@ fn verify_openai_signals(
         return GateVerdict::allow(match_reason, detected_version);
     }
     let needs_body = settings
-        .openai
         .signals
         .iter()
         .any(|rule| rule.required && rule.kind == SignalKind::JsonPath);
@@ -230,7 +213,7 @@ fn verify_openai_signals(
         None
     };
     if let Some(missing) =
-        signals::find_missing_signal(envelope, parsed_body.as_ref(), &settings.openai.signals)
+        signals::find_missing_signal(envelope, parsed_body.as_ref(), &settings.signals)
     {
         return GateVerdict::reject(
             GateReason::MissingEngineSignal,
@@ -240,110 +223,6 @@ fn verify_openai_signals(
         );
     }
     GateVerdict::allow(match_reason, detected_version)
-}
-
-fn evaluate_anthropic(settings: &GateSettings, envelope: &RequestEnvelope) -> GateVerdict {
-    if !settings.anthropic.enabled {
-        return GateVerdict::allow(GateReason::ProtocolBypassed, None);
-    }
-    if matches_denylist(envelope, &settings.denylist) {
-        return GateVerdict::reject(
-            GateReason::Denylisted,
-            None,
-            None,
-            settings.rejection_message.clone(),
-        );
-    }
-    if match_allowlist(envelope, &settings.allowlist).is_some() {
-        return GateVerdict::allow(GateReason::MatchedAllowlist, None);
-    }
-
-    let parsed_body =
-        if settings.anthropic.strict_headers_and_body && !envelope.is_query_operation() {
-            envelope.parsed_json_body()
-        } else {
-            None
-        };
-    match claude::verify_claude_code(
-        envelope,
-        parsed_body.as_ref(),
-        settings.anthropic.strict_headers_and_body,
-        &settings.anthropic.min_version,
-        &settings.anthropic.max_version,
-    ) {
-        Ok(version) => GateVerdict::allow(GateReason::MatchedOfficialClaudeCode, version),
-        Err(claude::ClaudeRejection::NotOfficialUserAgent) => GateVerdict::reject(
-            GateReason::NotOfficialClient,
-            None,
-            None,
-            settings.rejection_message.clone(),
-        ),
-        Err(claude::ClaudeRejection::VersionTooLow { detected, min }) => GateVerdict::reject(
-            GateReason::VersionTooLow,
-            Some(detected.clone()),
-            Some(format!("min={min}")),
-            format!(
-                "Your Claude Code version ({detected}) is below the minimum required version ({min}). Please update Claude Code."
-            ),
-        ),
-        Err(claude::ClaudeRejection::VersionTooHigh { detected, max }) => GateVerdict::reject(
-            GateReason::VersionTooHigh,
-            Some(detected.clone()),
-            Some(format!("max={max}")),
-            format!(
-                "Your Claude Code version ({detected}) exceeds the maximum allowed version ({max})."
-            ),
-        ),
-        Err(claude::ClaudeRejection::MissingOfficialHeaders) => GateVerdict::reject(
-            GateReason::MissingClaudeHeaders,
-            None,
-            None,
-            settings.rejection_message.clone(),
-        ),
-        Err(claude::ClaudeRejection::InvalidUserIdMetadata) => GateVerdict::reject(
-            GateReason::InvalidClaudeMetadata,
-            None,
-            None,
-            settings.rejection_message.clone(),
-        ),
-        Err(claude::ClaudeRejection::MissingSystemSignature) => GateVerdict::reject(
-            GateReason::MissingClaudeSystemSignature,
-            None,
-            None,
-            settings.rejection_message.clone(),
-        ),
-    }
-}
-
-fn evaluate_genai(settings: &GateSettings, envelope: &RequestEnvelope) -> GateVerdict {
-    if !settings.genai.enabled {
-        return GateVerdict::allow(GateReason::ProtocolBypassed, None);
-    }
-    if matches_denylist(envelope, &settings.denylist) {
-        return GateVerdict::reject(
-            GateReason::Denylisted,
-            None,
-            None,
-            settings.rejection_message.clone(),
-        );
-    }
-    let ua_lower = envelope.user_agent().trim().to_ascii_lowercase();
-    if !ua_lower.is_empty()
-        && GENAI_OFFICIAL_UA_PREFIXES
-            .iter()
-            .any(|prefix| ua_lower.starts_with(prefix))
-    {
-        return GateVerdict::allow(GateReason::MatchedOfficialGenAi, None);
-    }
-    if match_allowlist(envelope, &settings.allowlist).is_some() {
-        return GateVerdict::allow(GateReason::MatchedAllowlist, None);
-    }
-    GateVerdict::reject(
-        GateReason::NotOfficialClient,
-        None,
-        None,
-        settings.rejection_message.clone(),
-    )
 }
 
 /// 放行白名单：双因子严格 AND（originator 精确匹配 且 所有 user_agent_terms 均命中）

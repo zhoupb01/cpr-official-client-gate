@@ -39,13 +39,13 @@ function splitTerms(raw: string): string[] {
 }
 
 function updateSignalPatterns(index: number, raw: string) {
-  const target = settings.value.openai.signals[index]
+  const target = settings.value.signals[index]
   if (target)
     target.patterns = splitTerms(raw)
 }
 
 function addSignal() {
-  settings.value.openai.signals.push({
+  settings.value.signals.push({
     kind: 'header_present',
     patterns: ['x-custom-signal'],
     required: true,
@@ -53,7 +53,7 @@ function addSignal() {
 }
 
 function removeSignal(index: number) {
-  settings.value.openai.signals.splice(index, 1)
+  settings.value.signals.splice(index, 1)
 }
 
 function addAllowRule() {
@@ -110,157 +110,97 @@ function updateDenyTerms(index: number, raw: string) {
           <ZInput
             v-model="settings.rejectionMessage"
             :disabled="disabled"
-            placeholder="Only official clients are allowed."
+            placeholder="Only official Codex clients are allowed."
             aria-labelledby="rejection-message-label"
           />
         </div>
       </div>
 
       <section class="grid min-w-0 gap-3 rounded-z border border-z-border-subtle p-3.5">
-        <div class="flex items-center justify-between gap-3">
-          <span id="openai-enabled-label" class="text-z-sm font-emphasis text-z-text">OpenAI / Codex</span>
-          <ZSwitch
-            v-model="settings.openai.enabled"
-            :disabled="disabled"
-            aria-labelledby="openai-enabled-label"
-          />
-        </div>
+        <span class="text-z-sm font-emphasis text-z-text">OpenAI / Codex</span>
 
-        <template v-if="settings.openai.enabled">
-          <div class="grid gap-3 sm:grid-cols-2">
-            <div class="flex items-center justify-between gap-3 rounded-z border border-z-border-subtle px-3 py-2">
-              <span id="reject-chat-label" class="text-z-xs text-z-text">拒绝 /v1/chat/completions</span>
-              <ZSwitch
-                v-model="settings.openai.rejectChatCompletions"
-                :disabled="disabled"
-                aria-labelledby="reject-chat-label"
-              />
-            </div>
-            <div class="flex items-center justify-between gap-3 rounded-z border border-z-border-subtle px-3 py-2">
-              <span id="codex-version-req-label" class="text-z-xs text-z-text">要求可解析版本号</span>
-              <ZSwitch
-                v-model="settings.openai.requireVersion"
-                :disabled="disabled"
-                aria-labelledby="codex-version-req-label"
-              />
-            </div>
-          </div>
-
-          <div class="grid gap-3 sm:grid-cols-2">
-            <div class="grid gap-1.5 text-z-xs text-z-text-secondary">
-              <span>最低版本（留空不限）</span>
-              <ZInput
-                v-model="settings.openai.minVersion"
-                :disabled="disabled"
-                placeholder="例如 0.100.0"
-                aria-label="Codex 最低版本"
-              />
-            </div>
-            <div class="grid gap-1.5 text-z-xs text-z-text-secondary">
-              <span>最高版本（留空不限）</span>
-              <ZInput
-                v-model="settings.openai.maxVersion"
-                :disabled="disabled"
-                placeholder="例如 0.200.0"
-                aria-label="Codex 最高版本"
-              />
-            </div>
-          </div>
-
-          <div class="grid gap-2">
-            <div class="flex items-center justify-between gap-2">
-              <span class="text-z-xs font-emphasis text-z-text-secondary">引擎信号（已启用项需全部满足）</span>
-              <ZButton variant="link" size="small" :disabled="disabled" @click="addSignal">
-                <Plus class="size-3.5" aria-hidden="true" />
-                新增信号
-              </ZButton>
-            </div>
-            <div
-              v-for="(signal, idx) in settings.openai.signals"
-              :key="idx"
-              class="grid items-center gap-2 rounded-z border border-z-border-subtle p-2.5 sm:grid-cols-[140px_1fr_auto_auto]"
-            >
-              <ZSelect
-                v-model="signal.kind"
-                :options="SIGNAL_KIND_OPTIONS"
-                :disabled="disabled"
-                aria-label="信号类型"
-              />
-              <ZInput
-                :model-value="joinTerms(signal.patterns)"
-                :disabled="disabled"
-                placeholder="多个匹配值用逗号分隔"
-                aria-label="信号匹配值"
-                @update:model-value="value => updateSignalPatterns(idx, String(value))"
-              />
-              <ZSwitch
-                v-model="signal.required"
-                :disabled="disabled"
-                aria-label="启用该信号"
-              />
-              <ZButton
-                variant="link"
-                size="small"
-                :disabled="disabled"
-                aria-label="删除信号"
-                @click="removeSignal(idx)"
-              >
-                <Trash2 class="size-3.5" aria-hidden="true" />
-              </ZButton>
-            </div>
-          </div>
-        </template>
-      </section>
-
-      <section class="grid min-w-0 gap-3 rounded-z border border-z-border-subtle p-3.5">
-        <div class="flex items-center justify-between gap-3">
-          <span id="anthropic-enabled-label" class="text-z-sm font-emphasis text-z-text">Anthropic / Claude Code</span>
-          <ZSwitch
-            v-model="settings.anthropic.enabled"
-            :disabled="disabled"
-            aria-labelledby="anthropic-enabled-label"
-          />
-        </div>
-
-        <template v-if="settings.anthropic.enabled">
+        <div class="grid gap-3 sm:grid-cols-2">
           <div class="flex items-center justify-between gap-3 rounded-z border border-z-border-subtle px-3 py-2">
-            <span id="claude-strict-label" class="text-z-xs text-z-text">严格校验官方头、会话标识与系统签名</span>
+            <span id="reject-chat-label" class="text-z-xs text-z-text">拒绝 /v1/chat/completions</span>
             <ZSwitch
-              v-model="settings.anthropic.strictHeadersAndBody"
+              v-model="settings.rejectChatCompletions"
               :disabled="disabled"
-              aria-labelledby="claude-strict-label"
+              aria-labelledby="reject-chat-label"
             />
           </div>
-          <div class="grid gap-3 sm:grid-cols-2">
-            <div class="grid gap-1.5 text-z-xs text-z-text-secondary">
-              <span>最低版本（留空不限）</span>
-              <ZInput
-                v-model="settings.anthropic.minVersion"
-                :disabled="disabled"
-                placeholder="例如 2.1.0"
-                aria-label="Claude Code 最低版本"
-              />
-            </div>
-            <div class="grid gap-1.5 text-z-xs text-z-text-secondary">
-              <span>最高版本（留空不限）</span>
-              <ZInput
-                v-model="settings.anthropic.maxVersion"
-                :disabled="disabled"
-                placeholder="留空不限"
-                aria-label="Claude Code 最高版本"
-              />
-            </div>
+          <div class="flex items-center justify-between gap-3 rounded-z border border-z-border-subtle px-3 py-2">
+            <span id="codex-version-req-label" class="text-z-xs text-z-text">要求可解析版本号</span>
+            <ZSwitch
+              v-model="settings.requireVersion"
+              :disabled="disabled"
+              aria-labelledby="codex-version-req-label"
+            />
           </div>
-        </template>
-      </section>
+        </div>
 
-      <section class="flex items-center justify-between gap-3 rounded-z border border-z-border-subtle p-3.5">
-        <span id="genai-enabled-label" class="text-z-sm font-emphasis text-z-text">Google GenAI（Gemini CLI / Antigravity）</span>
-        <ZSwitch
-          v-model="settings.genai.enabled"
-          :disabled="disabled"
-          aria-labelledby="genai-enabled-label"
-        />
+        <div class="grid gap-3 sm:grid-cols-2">
+          <div class="grid gap-1.5 text-z-xs text-z-text-secondary">
+            <span>最低版本（留空不限）</span>
+            <ZInput
+              v-model="settings.minVersion"
+              :disabled="disabled"
+              placeholder="例如 0.100.0"
+              aria-label="Codex 最低版本"
+            />
+          </div>
+          <div class="grid gap-1.5 text-z-xs text-z-text-secondary">
+            <span>最高版本（留空不限）</span>
+            <ZInput
+              v-model="settings.maxVersion"
+              :disabled="disabled"
+              placeholder="例如 0.200.0"
+              aria-label="Codex 最高版本"
+            />
+          </div>
+        </div>
+
+        <div class="grid gap-2">
+          <div class="flex items-center justify-between gap-2">
+            <span class="text-z-xs font-emphasis text-z-text-secondary">引擎信号（已启用项需全部满足）</span>
+            <ZButton variant="link" size="small" :disabled="disabled" @click="addSignal">
+              <Plus class="size-3.5" aria-hidden="true" />
+              新增信号
+            </ZButton>
+          </div>
+          <div
+            v-for="(signal, idx) in settings.signals"
+            :key="idx"
+            class="grid items-center gap-2 rounded-z border border-z-border-subtle p-2.5 sm:grid-cols-[140px_1fr_auto_auto]"
+          >
+            <ZSelect
+              v-model="signal.kind"
+              :options="SIGNAL_KIND_OPTIONS"
+              :disabled="disabled"
+              aria-label="信号类型"
+            />
+            <ZInput
+              :model-value="joinTerms(signal.patterns)"
+              :disabled="disabled"
+              placeholder="多个匹配值用逗号分隔"
+              aria-label="信号匹配值"
+              @update:model-value="value => updateSignalPatterns(idx, String(value))"
+            />
+            <ZSwitch
+              v-model="signal.required"
+              :disabled="disabled"
+              aria-label="启用该信号"
+            />
+            <ZButton
+              variant="link"
+              size="small"
+              :disabled="disabled"
+              aria-label="删除信号"
+              @click="removeSignal(idx)"
+            >
+              <Trash2 class="size-3.5" aria-hidden="true" />
+            </ZButton>
+          </div>
+        </div>
       </section>
 
       <section class="grid min-w-0 gap-2.5 rounded-z border border-z-border-subtle p-3.5">

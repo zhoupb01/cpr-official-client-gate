@@ -34,28 +34,11 @@ fn envelope(
     }
 }
 
-fn valid_claude_user_id_legacy() -> String {
-    format!(
-        "user_{}_account_11111111-2222-3333-4444-555555555555_session_aaaaaaaa-bbbb-cccc-dddd-eeeeeeeeeeee",
-        "a".repeat(64)
-    )
-}
-
-fn valid_claude_user_id_json() -> String {
-    json!({
-        "device_id": "b".repeat(64),
-        "account_uuid": "11111111-2222-3333-4444-555555555555",
-        "session_id": "aaaaaaaa-bbbb-cccc-dddd-eeeeeeeeeeee"
-    })
-    .to_string()
-}
-
 #[test]
 fn manifest_and_plugin_build_cleanly() {
     let manifest = manifest().expect("manifest should normalize");
     assert_eq!(manifest.plugin_id().unwrap(), "zhoupb.official-client-gate");
-    let built = plugin(manifest, GateSettings::default());
-    assert!(built.is_ok());
+    assert!(plugin(manifest, GateSettings::default()).is_ok());
 }
 
 #[test]
@@ -142,7 +125,7 @@ fn codex_spoofed_and_non_official_clients_are_rejected() {
         assert_eq!(verdict.reason, GateReason::NotOfficialClient);
         assert_eq!(
             verdict.client_message.as_deref(),
-            Some("Only official clients are allowed.")
+            Some("Only official Codex clients are allowed.")
         );
     }
 }
@@ -175,21 +158,23 @@ fn codex_signal_gate_rejects_missing_signal_on_generate_but_allows_query() {
 
 #[test]
 fn codex_version_bounds_and_json_path_signal() {
-    let mut settings = GateSettings::default();
-    settings.openai.min_version = "0.100.0".to_owned();
-    settings.openai.max_version = "0.150.0".to_owned();
-    settings.openai.signals = vec![
-        SignalRule {
-            kind: SignalKind::HeaderPrefix,
-            patterns: vec!["x-codex-".to_owned()],
-            required: true,
-        },
-        SignalRule {
-            kind: SignalKind::JsonPath,
-            patterns: vec!["client_metadata.x-codex-window-id".to_owned()],
-            required: true,
-        },
-    ];
+    let settings = GateSettings {
+        min_version: "0.100.0".to_owned(),
+        max_version: "0.150.0".to_owned(),
+        signals: vec![
+            SignalRule {
+                kind: SignalKind::HeaderPrefix,
+                patterns: vec!["x-codex-".to_owned()],
+                required: true,
+            },
+            SignalRule {
+                kind: SignalKind::JsonPath,
+                patterns: vec!["client_metadata.x-codex-window-id".to_owned()],
+                required: true,
+            },
+        ],
+        ..Default::default()
+    };
 
     let too_low = envelope(
         "openai",
@@ -252,7 +237,7 @@ fn codex_version_bounds_and_json_path_signal() {
 }
 
 #[test]
-fn chat_completions_is_blocked_by_default() {
+fn chat_completions_is_blocked_by_default_and_other_protocols_pass_through() {
     let mut settings = GateSettings::default();
     let req = envelope(
         "chat_completions",
@@ -268,168 +253,20 @@ fn chat_completions_is_blocked_by_default() {
     assert!(!blocked.allowed);
     assert_eq!(blocked.reason, GateReason::ChatCompletionsBlocked);
 
-    settings.openai.reject_chat_completions = false;
+    settings.reject_chat_completions = false;
     assert!(evaluate_request(&settings, &req).allowed);
-}
 
-#[test]
-fn anthropic_claude_code_verification() {
-    let settings = GateSettings::default();
-
-    let ok_legacy = envelope(
+    let other_protocol = envelope(
         "anthropic",
         "/v1/messages",
         "generate",
-        &[
-            ("User-Agent", "claude-cli/2.1.40 (external, cli)"),
-            ("anthropic-version", "2023-06-01"),
-            ("anthropic-beta", "claude-code-20250219"),
-            ("x-app", "cli"),
-        ],
-        Some(json!({
-            "model": "claude-sonnet-4-5",
-            "max_tokens": 1024,
-            "metadata": { "user_id": valid_claude_user_id_legacy() },
-            "system": [{
-                "type": "text",
-                "text": "You are Claude Code, Anthropic's official CLI for Claude."
-            }]
-        })),
-    );
-    let v_legacy = evaluate_request(&settings, &ok_legacy);
-    assert!(v_legacy.allowed);
-    assert_eq!(v_legacy.reason, GateReason::MatchedOfficialClaudeCode);
-    assert_eq!(v_legacy.detected_version.as_deref(), Some("2.1.40"));
-
-    let ok_json_billing = envelope(
-        "anthropic",
-        "/v1/messages",
-        "generate",
-        &[
-            ("User-Agent", "claude-cli/2.2.0 (external, vscode)"),
-            ("anthropic-version", "2023-06-01"),
-            ("anthropic-beta", "prompt-caching-2024-07-31"),
-            ("x-app", "vscode"),
-        ],
-        Some(json!({
-            "model": "claude-sonnet-4-5",
-            "max_tokens": 2048,
-            "metadata": { "user_id": valid_claude_user_id_json() },
-            "system": [{
-                "type": "text",
-                "text": "x-anthropic-billing-header: cc_version=2.2.0; cc_entrypoint=claude-vscode"
-            }]
-        })),
-    );
-    assert!(evaluate_request(&settings, &ok_json_billing).allowed);
-
-    let probe = envelope(
-        "anthropic",
-        "/v1/messages",
-        "generate",
-        &[("User-Agent", "claude-cli/2.1.40")],
-        Some(json!({"model": "claude-haiku-4-5", "max_tokens": 1})),
-    );
-    assert!(evaluate_request(&settings, &probe).allowed);
-
-    let count_tokens = envelope(
-        "anthropic",
-        "/v1/messages/count_tokens",
-        "count_tokens",
-        &[("User-Agent", "claude-cli/2.1.40")],
-        Some(json!({"model": "claude-sonnet-4-5", "messages": []})),
-    );
-    assert!(evaluate_request(&settings, &count_tokens).allowed);
-
-    let missing_headers = envelope(
-        "anthropic",
-        "/v1/messages",
-        "generate",
-        &[("User-Agent", "claude-cli/2.1.40")],
-        Some(json!({"model": "claude-sonnet-4-5", "max_tokens": 512})),
-    );
-    assert_eq!(
-        evaluate_request(&settings, &missing_headers).reason,
-        GateReason::MissingClaudeHeaders
-    );
-
-    let bad_user_id = envelope(
-        "anthropic",
-        "/v1/messages",
-        "generate",
-        &[
-            ("User-Agent", "claude-cli/2.1.40"),
-            ("anthropic-version", "2023-06-01"),
-            ("anthropic-beta", "claude-code-20250219"),
-            ("x-app", "cli"),
-        ],
-        Some(json!({
-            "model": "claude-sonnet-4-5",
-            "max_tokens": 512,
-            "metadata": { "user_id": "fake-user" },
-            "system": "You are Claude Code, Anthropic's official CLI for Claude."
-        })),
-    );
-    assert_eq!(
-        evaluate_request(&settings, &bad_user_id).reason,
-        GateReason::InvalidClaudeMetadata
-    );
-
-    let bad_system = envelope(
-        "anthropic",
-        "/v1/messages",
-        "generate",
-        &[
-            ("User-Agent", "claude-cli/2.1.40"),
-            ("anthropic-version", "2023-06-01"),
-            ("anthropic-beta", "claude-code-20250219"),
-            ("x-app", "cli"),
-        ],
-        Some(json!({
-            "model": "claude-sonnet-4-5",
-            "max_tokens": 512,
-            "metadata": { "user_id": valid_claude_user_id_legacy() },
-            "system": "You are a generic assistant."
-        })),
-    );
-    assert_eq!(
-        evaluate_request(&settings, &bad_system).reason,
-        GateReason::MissingClaudeSystemSignature
-    );
-}
-
-#[test]
-fn genai_official_and_non_official_clients() {
-    let settings = GateSettings::default();
-    let gemini = envelope(
-        "genai",
-        "/v1beta/models/gemini-2.5-pro:generateContent",
-        "generate",
-        &[("User-Agent", "GeminiCLI/0.8.0 (darwin; arm64)")],
+        &[("User-Agent", "curl/8.7.1")],
         None,
     );
     assert_eq!(
-        evaluate_request(&settings, &gemini).reason,
-        GateReason::MatchedOfficialGenAi
+        evaluate_request(&settings, &other_protocol).reason,
+        GateReason::ProtocolBypassed
     );
-
-    let agy = envelope(
-        "genai",
-        "/v1beta/models/gemini-2.5-pro:generateContent",
-        "generate",
-        &[("User-Agent", "antigravity/1.15.0")],
-        None,
-    );
-    assert!(evaluate_request(&settings, &agy).allowed);
-
-    let sdk = envelope(
-        "genai",
-        "/v1beta/models/gemini-2.5-pro:generateContent",
-        "generate",
-        &[("User-Agent", "google-genai-sdk/1.5.0")],
-        None,
-    );
-    assert!(!evaluate_request(&settings, &sdk).allowed);
 }
 
 #[test]
@@ -465,7 +302,6 @@ fn denylist_overrides_official_and_allowlist_requires_both_factors() {
         GateReason::Denylisted
     );
 
-    // 仅匹配 originator 而不满足全部 UA 特征 -> 拒绝
     let partial_allow = envelope(
         "openai",
         "/v1/responses",
@@ -479,7 +315,6 @@ fn denylist_overrides_official_and_allowlist_requires_both_factors() {
     );
     assert!(!evaluate_request(&settings, &partial_allow).allowed);
 
-    // 满足双因子但未勾选 bypass_signal_gate 且缺信号 -> 拒绝
     let allow_missing_signal = envelope(
         "openai",
         "/v1/responses",
@@ -495,7 +330,6 @@ fn denylist_overrides_official_and_allowlist_requires_both_factors() {
         GateReason::MissingEngineSignal
     );
 
-    // 满足双因子且携带信号 -> 放行
     let allow_with_signal = envelope(
         "openai",
         "/v1/responses",
@@ -512,7 +346,6 @@ fn denylist_overrides_official_and_allowlist_requires_both_factors() {
         GateReason::MatchedAllowlist
     );
 
-    // bypass_signal_gate = true 时无需信号即可放行
     let allow_bypass = envelope(
         "openai",
         "/v1/responses",
@@ -528,9 +361,11 @@ fn denylist_overrides_official_and_allowlist_requires_both_factors() {
 
 #[test]
 fn settings_validation_rejects_invalid_rules_and_bounds() {
-    let mut bad_bounds = GateSettings::default();
-    bad_bounds.openai.min_version = "0.200.0".to_owned();
-    bad_bounds.openai.max_version = "0.100.0".to_owned();
+    let bad_bounds = GateSettings {
+        min_version: "0.200.0".to_owned(),
+        max_version: "0.100.0".to_owned(),
+        ..Default::default()
+    };
     assert!(bad_bounds.validate_and_normalize().is_err());
 
     let mut bad_allow = GateSettings::default();
@@ -548,18 +383,20 @@ fn settings_validation_rejects_invalid_rules_and_bounds() {
     });
     assert!(bad_deny.validate_and_normalize().is_err());
 
-    let mut ok = GateSettings::default();
-    ok.openai.signals = default_codex_signals();
-    ok.openai.min_version = " v0.100.0 ".to_owned();
+    let ok = GateSettings {
+        signals: default_codex_signals(),
+        min_version: " v0.100.0 ".to_owned(),
+        ..Default::default()
+    };
     let normalized = ok.validate_and_normalize().expect("should normalize");
-    assert_eq!(normalized.openai.min_version, "0.100.0");
+    assert_eq!(normalized.min_version, "0.100.0");
 }
 
 #[test]
-fn rejection_response_and_telemetry_work_across_protocols() {
-    let resp = build_rejection_response("anthropic", "Only official clients are allowed.");
+fn rejection_response_and_telemetry_work() {
+    let resp = build_rejection_response("openai", "Only official Codex clients are allowed.");
     assert_eq!(resp.status, 403);
-    assert_eq!(resp.protocol, "anthropic");
+    assert_eq!(resp.protocol, "openai");
 
     let mut store = TelemetryStore::default();
     let settings = GateSettings::default();

@@ -134,9 +134,7 @@ async fn route(state: &GateState, call: TypedCall<ManagementRequest>) -> Result<
 
 fn default_endpoint_for_protocol(protocol: &str) -> &'static str {
     match protocol.trim().to_ascii_lowercase().as_str() {
-        "anthropic" => "/v1/messages",
         "chat_completions" => "/v1/chat/completions",
-        "genai" => "/v1beta/models/gemini-2.5-pro:generateContent",
         _ => "/v1/responses",
     }
 }

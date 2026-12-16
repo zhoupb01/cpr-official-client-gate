@@ -6,45 +6,33 @@ const encoder = new TextEncoder()
 
 let mockSettings: GateSettings = {
   enforcementMode: 'enforce',
-  rejectionMessage: 'Only official clients are allowed.',
-  openai: {
-    enabled: true,
-    rejectChatCompletions: true,
-    requireVersion: true,
-    minVersion: '',
-    maxVersion: '',
-    signals: [
-      {
-        kind: 'header_prefix',
-        patterns: ['x-codex-'],
-        required: true,
-      },
-      {
-        kind: 'header_present',
-        patterns: ['session-id', 'session_id'],
-        required: false,
-      },
-      {
-        kind: 'header_present',
-        patterns: ['thread-id', 'thread_id'],
-        required: false,
-      },
-      {
-        kind: 'json_path',
-        patterns: ['client_metadata.x-codex-window-id', 'client_metadata.x-codex-installation-id'],
-        required: false,
-      },
-    ],
-  },
-  anthropic: {
-    enabled: true,
-    strictHeadersAndBody: true,
-    minVersion: '',
-    maxVersion: '',
-  },
-  genai: {
-    enabled: true,
-  },
+  rejectionMessage: 'Only official Codex clients are allowed.',
+  rejectChatCompletions: true,
+  requireVersion: true,
+  minVersion: '',
+  maxVersion: '',
+  signals: [
+    {
+      kind: 'header_prefix',
+      patterns: ['x-codex-'],
+      required: true,
+    },
+    {
+      kind: 'header_present',
+      patterns: ['session-id', 'session_id'],
+      required: false,
+    },
+    {
+      kind: 'header_present',
+      patterns: ['thread-id', 'thread_id'],
+      required: false,
+    },
+    {
+      kind: 'json_path',
+      patterns: ['client_metadata.x-codex-window-id', 'client_metadata.x-codex-installation-id'],
+      required: false,
+    },
+  ],
   allowlist: [],
   denylist: [],
 }
@@ -112,13 +100,15 @@ const request: PluginHost['request'] = async (input) => {
   }
   if (input.method === 'POST' && input.path === 'api/test' && input.body) {
     const parsed = JSON.parse(input.body) as DryRunInput
-    const allowed = parsed.userAgent.toLowerCase().startsWith('codex_cli_rs/')
-      || parsed.userAgent.toLowerCase().startsWith('claude-cli/')
+    const blockedChat = parsed.protocol === 'chat_completions' && mockSettings.rejectChatCompletions
+    const allowed = !blockedChat && parsed.userAgent.toLowerCase().startsWith('codex_cli_rs/')
     return json({
       enforcementMode: mockSettings.enforcementMode,
       verdict: {
         allowed,
-        reason: allowed ? 'matched_official_codex_ua' : 'not_official_client',
+        reason: blockedChat
+          ? 'chat_completions_blocked'
+          : (allowed ? 'matched_official_codex_ua' : 'not_official_client'),
         detectedVersion: null,
         detail: null,
         clientMessage: allowed ? null : mockSettings.rejectionMessage,

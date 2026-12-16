@@ -22,9 +22,6 @@ const REASON_LABELS: Record<string, string> = {
   version_too_low: '版本过低',
   version_too_high: '版本过高',
   missing_engine_signal: '缺少引擎信号',
-  missing_claude_headers: '缺少官方头',
-  invalid_claude_metadata: '会话标识无效',
-  missing_claude_system_signature: '缺少系统签名',
 }
 
 function formatTime(ms: number): string {

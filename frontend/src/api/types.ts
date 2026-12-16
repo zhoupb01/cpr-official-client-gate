@@ -26,26 +26,6 @@ export interface SignalRule {
   required: boolean
 }
 
-export interface OpenAiPolicy {
-  enabled: boolean
-  rejectChatCompletions: boolean
-  requireVersion: boolean
-  minVersion: string
-  maxVersion: string
-  signals: SignalRule[]
-}
-
-export interface AnthropicPolicy {
-  enabled: boolean
-  strictHeadersAndBody: boolean
-  minVersion: string
-  maxVersion: string
-}
-
-export interface GenAiPolicy {
-  enabled: boolean
-}
-
 export interface AllowRule {
   originator: string
   userAgentTerms: string[]
@@ -60,9 +40,11 @@ export interface DenyRule {
 export interface GateSettings {
   enforcementMode: EnforcementMode
   rejectionMessage: string
-  openai: OpenAiPolicy
-  anthropic: AnthropicPolicy
-  genai: GenAiPolicy
+  rejectChatCompletions: boolean
+  requireVersion: boolean
+  minVersion: string
+  maxVersion: string
+  signals: SignalRule[]
   allowlist: AllowRule[]
   denylist: DenyRule[]
 }

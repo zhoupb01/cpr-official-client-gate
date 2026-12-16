@@ -133,8 +133,6 @@ pub fn reason_label(reason: &GateReason) -> &'static str {
         GateReason::MatchedOfficialCodexUa => "matched_official_codex_ua",
         GateReason::MatchedOfficialCodexTrailer => "matched_official_codex_trailer",
         GateReason::MatchedOfficialCodexOriginator => "matched_official_codex_originator",
-        GateReason::MatchedOfficialClaudeCode => "matched_official_claude_code",
-        GateReason::MatchedOfficialGenAi => "matched_official_genai",
         GateReason::MatchedAllowlist => "matched_allowlist",
         GateReason::Denylisted => "denylisted",
         GateReason::ChatCompletionsBlocked => "chat_completions_blocked",
@@ -143,9 +141,6 @@ pub fn reason_label(reason: &GateReason) -> &'static str {
         GateReason::VersionTooLow => "version_too_low",
         GateReason::VersionTooHigh => "version_too_high",
         GateReason::MissingEngineSignal => "missing_engine_signal",
-        GateReason::MissingClaudeHeaders => "missing_claude_headers",
-        GateReason::InvalidClaudeMetadata => "invalid_claude_metadata",
-        GateReason::MissingClaudeSystemSignature => "missing_claude_system_signature",
     }
 }
 
