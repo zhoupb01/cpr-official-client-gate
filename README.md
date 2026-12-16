@@ -40,7 +40,7 @@ scripts/cargo clippy --all-targets
 scripts/cargo test
 
 # 前端检查与构建
-(cd frontend && corepack pnpm install && corepack pnpm typecheck && corepack pnpm lint && corepack pnpm build)
+(cd frontend && pnpm install && pnpm typecheck && pnpm lint && pnpm build)
 
 # 打包（默认 x86_64-unknown-linux-gnu，可传 aarch64-unknown-linux-gnu）
 scripts/package
