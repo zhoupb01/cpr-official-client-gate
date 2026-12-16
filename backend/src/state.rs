@@ -13,7 +13,7 @@ use crate::{
     envelope::RequestEnvelope,
     host_calls::{emit_log, load_persisted_settings, save_persisted_settings},
     response::build_rejection_response,
-    rules::{GateVerdict, evaluate_request},
+    rules::{GateReason, GateVerdict, evaluate_request},
     telemetry::{TelemetrySnapshot, TelemetryStore, reason_label, truncate_preview},
 };
 
@@ -94,8 +94,13 @@ impl GateState {
                     .client_message
                     .as_deref()
                     .unwrap_or(DEFAULT_REJECTION_MESSAGE);
+                let code = match verdict.reason {
+                    GateReason::AutoReviewBlocked => "auto_review_disabled",
+                    _ => "official_client_required",
+                };
                 return Ok(build_rejection_response(
                     &call.request.head.protocol,
+                    code,
                     message,
                 ));
             }

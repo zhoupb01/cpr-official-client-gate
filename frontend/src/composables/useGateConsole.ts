@@ -10,6 +10,7 @@ const DEFAULT_SETTINGS: GateSettings = {
   enforcementMode: 'enforce',
   rejectionMessage: 'Only official Codex clients are allowed.',
   rejectChatCompletions: true,
+  rejectAutoReview: true,
   requireVersion: true,
   minVersion: '',
   maxVersion: '',

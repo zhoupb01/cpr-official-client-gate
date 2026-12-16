@@ -394,7 +394,11 @@ fn settings_validation_rejects_invalid_rules_and_bounds() {
 
 #[test]
 fn rejection_response_and_telemetry_work() {
-    let resp = build_rejection_response("openai", "Only official Codex clients are allowed.");
+    let resp = build_rejection_response(
+        "openai",
+        "official_client_required",
+        "Only official Codex clients are allowed.",
+    );
     assert_eq!(resp.status, 403);
     assert_eq!(resp.protocol, "openai");
 
@@ -422,4 +426,128 @@ fn rejection_response_and_telemetry_work() {
     store.reset();
     assert_eq!(store.snapshot().rejected_total, 0);
     assert!(store.snapshot().recent_blocked.is_empty());
+}
+
+#[test]
+fn auto_review_and_guardian_requests_are_blocked_by_default_and_configurable() {
+    let mut settings = GateSettings::default();
+
+    // 1. HTTP header x-openai-subagent: guardian (even with normal model gpt-6.3-astra)
+    let subagent_hdr = envelope(
+        "openai",
+        "/v1/responses",
+        "generate",
+        &[
+            ("User-Agent", "codex_cli_rs/0.120.0 (Mac OS; arm64)"),
+            ("x-codex-window-id", "w1"),
+            ("x-openai-subagent", "guardian"),
+        ],
+        Some(json!({"model": "gpt-6.3-astra", "input": []})),
+    );
+    let v1 = evaluate_request(&settings, &subagent_hdr);
+    assert!(!v1.allowed);
+    assert_eq!(v1.reason, GateReason::AutoReviewBlocked);
+    assert_eq!(
+        v1.detail.as_deref(),
+        Some("header:x-openai-subagent=guardian")
+    );
+
+    // 2. HTTP header x-codex-guardian
+    let guardian_hdr = envelope(
+        "openai",
+        "/v1/responses",
+        "generate",
+        &[
+            ("User-Agent", "codex_cli_rs/0.120.0 (Mac OS; arm64)"),
+            ("x-codex-window-id", "w1"),
+            ("x-codex-guardian", "reviewer"),
+        ],
+        Some(json!({"model": "gpt-6.3-astra"})),
+    );
+    assert_eq!(
+        evaluate_request(&settings, &guardian_hdr).reason,
+        GateReason::AutoReviewBlocked
+    );
+
+    // 3. HTTP header x-codex-turn-metadata with thread_source=guardian_review
+    let turn_meta_hdr = envelope(
+        "openai",
+        "/v1/responses",
+        "generate",
+        &[
+            ("User-Agent", "codex_cli_rs/0.120.0 (Mac OS; arm64)"),
+            (
+                "x-codex-turn-metadata",
+                r#"{"thread_source":"guardian_review","workspaces":{}}"#,
+            ),
+        ],
+        Some(json!({"model": "gpt-6.3-astra"})),
+    );
+    assert_eq!(
+        evaluate_request(&settings, &turn_meta_hdr).reason,
+        GateReason::AutoReviewBlocked
+    );
+
+    // 4. Explicit body model: codex-auto-review
+    let explicit_model = envelope(
+        "openai",
+        "/v1/responses",
+        "generate",
+        &[
+            ("User-Agent", "codex_cli_rs/0.120.0 (Mac OS; arm64)"),
+            ("x-codex-window-id", "w1"),
+        ],
+        Some(json!({"model": "codex-auto-review", "input": []})),
+    );
+    let v4 = evaluate_request(&settings, &explicit_model);
+    assert_eq!(v4.reason, GateReason::AutoReviewBlocked);
+    assert_eq!(v4.detail.as_deref(), Some("body:model=codex-auto-review"));
+
+    // 5. WebSocket frame client_metadata carrying guardian subagent / turn metadata
+    let ws_frame = envelope(
+        "openai",
+        "/v1/responses",
+        "generate",
+        &[
+            ("User-Agent", "codex_cli_rs/0.120.0 (Mac OS; arm64)"),
+            ("x-codex-window-id", "w1"),
+        ],
+        Some(json!({
+            "model": "gpt-6.3-astra",
+            "client_metadata": {
+                "x-openai-subagent": "guardian",
+                "x-codex-turn-metadata": "{\"turn_trigger\":\"guardian_housekeeper\"}"
+            }
+        })),
+    );
+    let v5 = evaluate_request(&settings, &ws_frame);
+    assert_eq!(v5.reason, GateReason::AutoReviewBlocked);
+    assert_eq!(
+        v5.detail.as_deref(),
+        Some("body:client_metadata.x-openai-subagent=guardian")
+    );
+
+    // 6. Normal Codex turn and normal review subagent are NOT falsely blocked
+    let normal_turn = envelope(
+        "openai",
+        "/v1/responses",
+        "generate",
+        &[
+            ("User-Agent", "codex_cli_rs/0.120.0 (Mac OS; arm64)"),
+            ("x-codex-window-id", "w1"),
+            ("x-openai-subagent", "review"),
+            (
+                "x-codex-turn-metadata",
+                r#"{"thread_source":"user","workspaces":{}}"#,
+            ),
+        ],
+        Some(json!({"model": "gpt-6.3-astra", "input": []})),
+    );
+    assert!(evaluate_request(&settings, &normal_turn).allowed);
+
+    // 7. Disabling reject_auto_review allows guardian requests through
+    settings.reject_auto_review = false;
+    assert!(evaluate_request(&settings, &subagent_hdr).allowed);
+    assert!(evaluate_request(&settings, &explicit_model).allowed);
+    assert!(evaluate_request(&settings, &ws_frame).allowed);
 }

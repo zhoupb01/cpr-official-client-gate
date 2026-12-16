@@ -141,6 +141,7 @@ pub fn reason_label(reason: &GateReason) -> &'static str {
         GateReason::VersionTooLow => "version_too_low",
         GateReason::VersionTooHigh => "version_too_high",
         GateReason::MissingEngineSignal => "missing_engine_signal",
+        GateReason::AutoReviewBlocked => "auto_review_blocked",
     }
 }
 

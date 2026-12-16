@@ -3,8 +3,8 @@
   "name": "official-client-gate",
   "displayName": "官方客户端门禁",
   "publisher": "zhoupb",
-  "version": "0.2.0",
-  "description": "拦截非官方 Codex 客户端请求，校验官方身份、版本号与引擎信号，默认拒绝 Chat Completions",
+  "version": "0.3.0",
+  "description": "拦截非官方 Codex 客户端与自动审批（Guardian / codex-auto-review）请求，校验官方身份、版本号与引擎信号，默认拒绝 Chat Completions",
   "license": "MIT",
   "author": "zhoupb",
   "engines": {
@@ -44,13 +44,14 @@
   "state": [
     {
       "namespace": "gate_settings",
-      "schemaVersion": 1,
+      "schemaVersion": 2,
       "schema": {
         "type": "object",
         "required": [
           "enforcementMode",
           "rejectionMessage",
           "rejectChatCompletions",
+          "rejectAutoReview",
           "requireVersion",
           "minVersion",
           "maxVersion",
@@ -72,6 +73,9 @@
             "maxLength": 512
           },
           "rejectChatCompletions": {
+            "type": "boolean"
+          },
+          "rejectAutoReview": {
             "type": "boolean"
           },
           "requireVersion": {
@@ -187,7 +191,9 @@
       "maximumRecords": 1,
       "maximumBytes": 65536,
       "maximumValueBytes": 65536,
-      "migratesFrom": []
+      "migratesFrom": [
+        1
+      ]
     }
   ]
 }

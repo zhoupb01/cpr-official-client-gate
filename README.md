@@ -8,6 +8,7 @@
   - 严格前缀匹配官方客户端 `User-Agent` 家族（`codex_cli_rs/`、`codex-tui/`、`codex_vscode/`、`codex_vscode_copilot/`、`codex_app/`、`codex_chatgpt_desktop/`、`codex_atlas/`、`codex_exec/`、`codex_sdk_ts/`、`Codex `）、官方尾部括号标记与官方 `originator`
   - 可选要求可解析三段语义版本号，支持设置最低 / 最高版本范围
   - 可配置引擎信号门（已启用规则之间 AND、单条多匹配项之间 OR，支持请求头前缀、请求头存在性与 JSON 字段路径；默认要求 `x-codex-` 请求头前缀）；只读目录查询（如 `GET /v1/models`）自动跳过执行态信号，避免误伤官方客户端模型拉取
+  - **自动审批拦截（默认开启）**：在入口直接返回 `403`（`auto_review_disabled`）拦截 Codex Guardian 自动审批与 `codex-auto-review` 请求（覆盖 HTTP 请求头与 WebSocket 帧正文 `client_metadata`），可在管理页按需开关
 - **Chat Completions**
   - 默认直接拒绝 `/v1/chat/completions`（官方 Codex 客户端不走该端点），也可在管理页关闭改为走 Codex 规则校验
 - **非对称自定义规则**

@@ -22,6 +22,7 @@ const REASON_LABELS: Record<string, string> = {
   version_too_low: '版本过低',
   version_too_high: '版本过高',
   missing_engine_signal: '缺少引擎信号',
+  auto_review_blocked: '自动审批拦截',
 }
 
 function formatTime(ms: number): string {

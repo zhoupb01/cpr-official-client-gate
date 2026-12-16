@@ -1,4 +1,5 @@
 pub mod codex;
+pub mod guardian;
 pub mod signals;
 
 use serde::Serialize;
@@ -23,6 +24,7 @@ pub enum GateReason {
     VersionTooLow,
     VersionTooHigh,
     MissingEngineSignal,
+    AutoReviewBlocked,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize)]
@@ -200,26 +202,38 @@ fn verify_codex_signals(
     match_reason: GateReason,
     detected_version: Option<String>,
 ) -> GateVerdict {
-    if bypass_signals || envelope.is_query_operation() {
+    if envelope.is_query_operation() {
         return GateVerdict::allow(match_reason, detected_version);
     }
-    let needs_body = settings
-        .signals
-        .iter()
-        .any(|rule| rule.required && rule.kind == SignalKind::JsonPath);
-    let parsed_body = if needs_body {
+    let needs_signal_body = !bypass_signals
+        && settings
+            .signals
+            .iter()
+            .any(|rule| rule.required && rule.kind == SignalKind::JsonPath);
+    let parsed_body = if needs_signal_body || settings.reject_auto_review {
         envelope.parsed_json_body()
     } else {
         None
     };
-    if let Some(missing) =
-        signals::find_missing_signal(envelope, parsed_body.as_ref(), &settings.signals)
+    if !bypass_signals
+        && let Some(missing) =
+            signals::find_missing_signal(envelope, parsed_body.as_ref(), &settings.signals)
     {
         return GateVerdict::reject(
             GateReason::MissingEngineSignal,
             detected_version,
             Some(missing),
             settings.rejection_message.clone(),
+        );
+    }
+    if settings.reject_auto_review
+        && let Some(detail) = guardian::detect_auto_review(envelope, parsed_body.as_ref())
+    {
+        return GateVerdict::reject(
+            GateReason::AutoReviewBlocked,
+            detected_version,
+            Some(detail.to_owned()),
+            guardian::DEFAULT_AUTO_REVIEW_MESSAGE.to_owned(),
         );
     }
     GateVerdict::allow(match_reason, detected_version)

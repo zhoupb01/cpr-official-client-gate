@@ -6,12 +6,12 @@ use serde_json::json;
 
 /// 构造 OpenAI 风格 HTTP 403 短路响应，不消费 `next` 也不触碰上游账号
 #[must_use]
-pub fn build_rejection_response(protocol: &str, message: &str) -> MiddlewareResponse {
+pub fn build_rejection_response(protocol: &str, code: &str, message: &str) -> MiddlewareResponse {
     let payload = json!({
         "error": {
             "message": message,
             "type": "invalid_request_error",
-            "code": "official_client_required",
+            "code": code,
         }
     });
 

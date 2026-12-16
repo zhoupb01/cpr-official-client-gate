@@ -41,6 +41,7 @@ export interface GateSettings {
   enforcementMode: EnforcementMode
   rejectionMessage: string
   rejectChatCompletions: boolean
+  rejectAutoReview: boolean
   requireVersion: boolean
   minVersion: string
   maxVersion: string

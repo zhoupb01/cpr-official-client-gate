@@ -8,6 +8,7 @@ let mockSettings: GateSettings = {
   enforcementMode: 'enforce',
   rejectionMessage: 'Only official Codex clients are allowed.',
   rejectChatCompletions: true,
+  rejectAutoReview: true,
   requireVersion: true,
   minVersion: '',
   maxVersion: '',
@@ -101,14 +102,23 @@ const request: PluginHost['request'] = async (input) => {
   if (input.method === 'POST' && input.path === 'api/test' && input.body) {
     const parsed = JSON.parse(input.body) as DryRunInput
     const blockedChat = parsed.protocol === 'chat_completions' && mockSettings.rejectChatCompletions
-    const allowed = !blockedChat && parsed.userAgent.toLowerCase().startsWith('codex_cli_rs/')
+    const blockedAutoReview = mockSettings.rejectAutoReview && (
+      parsed.headers.some(h => h.name.toLowerCase() === 'x-openai-subagent' && h.value.toLowerCase() === 'guardian')
+      || parsed.body.includes('codex-auto-review')
+    )
+    const allowed = !blockedChat && !blockedAutoReview && parsed.userAgent.toLowerCase().startsWith('codex_cli_rs/')
+    const reason = blockedChat
+      ? 'chat_completions_blocked'
+      : blockedAutoReview
+        ? 'auto_review_blocked'
+        : allowed
+          ? 'matched_official_codex_ua'
+          : 'not_official_client'
     return json({
       enforcementMode: mockSettings.enforcementMode,
       verdict: {
         allowed,
-        reason: blockedChat
-          ? 'chat_completions_blocked'
-          : (allowed ? 'matched_official_codex_ua' : 'not_official_client'),
+        reason,
         detectedVersion: null,
         detail: null,
         clientMessage: allowed ? null : mockSettings.rejectionMessage,

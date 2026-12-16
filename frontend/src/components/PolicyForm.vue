@@ -119,13 +119,21 @@ function updateDenyTerms(index: number, raw: string) {
       <section class="grid min-w-0 gap-3 rounded-z border border-z-border-subtle p-3.5">
         <span class="text-z-sm font-emphasis text-z-text">OpenAI / Codex</span>
 
-        <div class="grid gap-3 sm:grid-cols-2">
+        <div class="grid gap-3 sm:grid-cols-3">
           <div class="flex items-center justify-between gap-3 rounded-z border border-z-border-subtle px-3 py-2">
             <span id="reject-chat-label" class="text-z-xs text-z-text">拒绝 /v1/chat/completions</span>
             <ZSwitch
               v-model="settings.rejectChatCompletions"
               :disabled="disabled"
               aria-labelledby="reject-chat-label"
+            />
+          </div>
+          <div class="flex items-center justify-between gap-3 rounded-z border border-z-border-subtle px-3 py-2">
+            <span id="reject-auto-review-label" class="text-z-xs text-z-text">拒绝自动审批（auto-review）</span>
+            <ZSwitch
+              v-model="settings.rejectAutoReview"
+              :disabled="disabled"
+              aria-labelledby="reject-auto-review-label"
             />
           </div>
           <div class="flex items-center justify-between gap-3 rounded-z border border-z-border-subtle px-3 py-2">
