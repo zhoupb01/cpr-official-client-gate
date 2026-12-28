@@ -46,7 +46,7 @@ jobs:
       - run: cargo test --manifest-path backend/Cargo.toml --locked
       - run: bash -n scripts/package
       - name: Install pinned cpr-plugin CLI
-        run: cargo install --locked --git https://github.com/zyycn/codex-proxy-rs.git --tag v3.65.0 codex-proxy-plugin-cli
+        run: cargo install --locked --git https://github.com/zyycn/codex-proxy-rs.git --tag v3.70.0 codex-proxy-plugin-cli
       - name: Package smoke build
         env:
           CPR_LOCAL_TOOLCHAIN: '1'

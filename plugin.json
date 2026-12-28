@@ -3,18 +3,18 @@
   "name": "official-client-gate",
   "displayName": "官方客户端门禁",
   "publisher": "zhoupb",
-  "version": "0.3.2",
+  "version": "0.3.3",
   "description": "拦截非官方 Codex 客户端与自动审批（Guardian / codex-auto-review）请求，校验官方身份、版本号与引擎信号，默认拒绝 Chat Completions",
   "license": "MIT",
   "author": "zhoupb",
   "engines": {
-    "codex-proxy-rs": ">=3.65.0, <4.0.0"
+    "codex-proxy-rs": ">=3.70.0, <4.0.0"
   },
   "main": "bin/plugin",
   "runtime": "trustedProcess",
   "contributes": {
     "middleware": {
-      "version": 6,
+      "version": 7,
       "stages": [
         "request"
       ],

@@ -62,7 +62,7 @@ jobs:
         with:
           workspaces: backend -> target
       - name: Install pinned cpr-plugin CLI
-        run: cargo install --locked --git https://github.com/zyycn/codex-proxy-rs.git --tag v3.65.0 codex-proxy-plugin-cli
+        run: cargo install --locked --git https://github.com/zyycn/codex-proxy-rs.git --tag v3.70.0 codex-proxy-plugin-cli
       - name: Build installable package
         env:
           CPR_LOCAL_TOOLCHAIN: '1'

@@ -19,10 +19,12 @@ if [ "${CPR_LOCAL_TOOLCHAIN:-0}" = "1" ]; then
     --resource-map web=frontend/dist \
     --output-dir dist
 else
-  [ -x .tools/bin/cpr-plugin ] || scripts/container cargo install --locked \
-    --git https://github.com/zyycn/codex-proxy-rs.git --tag v3.65.0 codex-proxy-plugin-cli --root /work/.tools
+  tag=v3.70.0
+  tools=".tools/$tag"
+  [ -x "$tools/bin/cpr-plugin" ] || scripts/container cargo install --locked \
+    --git https://github.com/zyycn/codex-proxy-rs.git --tag "$tag" codex-proxy-plugin-cli --root "/work/$tools"
   scripts/cargo build --release --locked --target "$target"
-  scripts/container /work/.tools/bin/cpr-plugin package \
+  scripts/container "/work/$tools/bin/cpr-plugin" package \
     --manifest /work/plugin.json \
     --binary "/work/backend/target/$target/release/cpr-official-client-gate" \
     --target "$target" \

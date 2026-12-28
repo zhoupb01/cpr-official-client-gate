@@ -21,7 +21,7 @@
 
 ## 安装
 
-要求宿主版本 `Codex Proxy RS >= 3.65.0, < 4.0.0`。
+要求宿主版本 `Codex Proxy RS >= 3.70.0, < 4.0.0`。
 
 1. 在 CPR 后台打开「插件管理」→ 点击安装 → 来源选 **GitHub**
 2. 填写仓库 `zhoupb01/cpr-official-client-gate`（标签留空即安装最新稳定版，或手动上传 Release 中的 `.tar.gz` 安装包）

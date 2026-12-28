@@ -39,7 +39,7 @@ impl RequestEnvelope {
             operation: call.request.head.operation.clone(),
             transport: transport_label(call.request.head.transport).to_owned(),
             headers,
-            body: call.request.body.clone(),
+            body: call.request.body.as_ref().clone(),
         }
     }
 
